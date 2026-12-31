@@ -1,0 +1,30 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the source ZIP (if you uploaded it as a ZIP)
+        run: |
+          zip=$(ls Boxlet*.zip 2>/dev/null | sort -V | tail -1)
+          if [ -n "$zip" ]; then unzip -o -q "$zip" -x '.github/*'; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download the QEMU engine
+        run: python3 scripts/fetch_qemu.py build/native
+      - name: Build the APK
+        run: |
+          ls "$ANDROID_HOME/platforms/android-34/android.jar" || \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34"
+          VERSION_CODE=${{ github.run_number }} bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boxlet-APK
+          path: build/Boxlet.apk
